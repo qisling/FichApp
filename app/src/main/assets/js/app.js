@@ -39,7 +39,8 @@
     unidadC: 'BRIGADA DE HOMICIDIOS CONCEPCION',
     unidadD: 'BRIGADA DE HOMICIDIOS CONCEPCION\nFUERZA DE TAREA HOMICIDIOS CONCEPCIÓN',
     fiscalia: '',
-    jefeNombre: 'ENRIQUE GUZMÁN VERA', jefeGrado: 'SUBPREFECTO',
+    jefeNombre: '', jefeGrado: '',
+    funcionarios: [],
     redNombre: '', redGrado: '',
     distribC: ['REPOL BIOBIO', 'PROCOC', 'PMJENADEP', 'PMRECOC', 'ANALISIS COC', 'ARCHIVO'].map(function (d) { return { dest: d, cant: '01' }; }),
     distribD: ['SUBDIROP', 'REPOL BIOBIO', 'JENADEP', 'PROCOC', 'PMJENADEP', 'PMANACRIM', 'PMRECOC', 'BRIANCO COC', 'BICRIM CHGTE', 'BICRIM THNO', 'BIP CONCEPCION', 'BIP LEBU', 'BICRIM CORONEL', 'BICRIM TOMÉ', 'ANALISIS COC', 'ARCHIVO'].map(function (d) { return { dest: d, cant: '1' }; }),
@@ -50,6 +51,8 @@
   function load(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('No se pudo guardar: ' + e.message); } }
   var cfg = Object.assign({}, DEF_CFG, load(KEYCFG, {}));
+  if (/GUZM/i.test(cfg.jefeNombre || '')) { cfg.jefeNombre = ''; cfg.jefeGrado = ''; }
+  cfg.funcionarios = cfg.funcionarios || [];
   var fichas = load(KEY, []);
   var cur = null;
   function today() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
@@ -130,6 +133,28 @@
   }
   function dl(id, list) { return '<datalist id="' + id + '">' + list.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>'; }
 
+  /* ---------- funcionarios ---------- */
+  var SIGLA = { PREFECTO: 'PFT', SUBPREFECTO: 'SPF', COMISARIO: 'COM', COMISARIA: 'COM', SUBCOMISARIO: 'SBC', SUBCOMISARIA: 'SBC', INSPECTOR: 'ISP', INSPECTORA: 'ISP', SUBINSPECTOR: 'SIP', SUBINSPECTORA: 'SIP', DETECTIVE: 'DET' };
+  function norm(v) { return String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function findFunc(name) { var n = norm(name); if (!n) return null; return (cfg.funcionarios || []).find(function (f) { return norm(f.nombre) === n; }) || null; }
+  function siglaDe(f) { return (f.sigla || SIGLA[norm(f.grado)] || '').toUpperCase(); }
+  function refreshFuncList() {
+    var dlist = document.getElementById('dl_func'); if (!dlist) return;
+    dlist.innerHTML = (cfg.funcionarios || []).filter(function (f) { return (f.nombre || '').trim(); })
+      .map(function (f) { return '<option value="' + esc(String(f.nombre).toUpperCase()) + '">' + esc([f.grado, f.unidad].filter(Boolean).join(' · ').toUpperCase()) + '</option>'; }).join('');
+  }
+  /* Agrega a la lista los nombres usados en la ficha que aún no estén */
+  function learnFuncs(d) {
+    var add = function (nombre, grado, sigla, unidad) {
+      if (!(nombre || '').trim() || findFunc(nombre)) return;
+      cfg.funcionarios.push({ nombre: String(nombre).toUpperCase().trim(), grado: (grado || '').toUpperCase(), sigla: (sigla || '').toUpperCase(), unidad: (unidad || '').toUpperCase() });
+    };
+    add(d.jefeNombre, d.jefeGrado); add(d.redNombre, d.redGrado);
+    (d.gestores || []).forEach(function (g) { add(g.nombre, '', g.grado); });
+    (d.colaboradores || []).forEach(function (c) { if ((c.grado || '').trim()) add(c.nombre, '', c.grado, c.unidad); });
+    store(KEYCFG, cfg); refreshFuncList();
+  }
+
   /* Campo: [clave, etiqueta, tipo, lista/opc, ancho]
      tipos: t texto, a área, d fecha, h hora, yn SI/NO, r rut, g gps, n número */
   function field(obj, f, onChange) {
@@ -160,6 +185,7 @@
     el.value = v;
     if (type !== 'd' && type !== 'h') el.className = 'caps';
     el.autocomplete = 'off';
+    el.dataset.k = k;
     el.addEventListener('input', function () { obj[k] = el.value; saveSoon(); onChange && onChange(k, el); });
     if (type === 'r') {
       el.addEventListener('blur', function () {
@@ -183,6 +209,15 @@
       wrap.appendChild(b);
     }
     return wrap;
+  }
+  function autoGrado(obj) {
+    return function (k, el) {
+      var gk = { jefeNombre: 'jefeGrado', redNombre: 'redGrado' }[k]; if (!gk || !el) return;
+      var f = findFunc(el.value); if (!f || !f.grado) return;
+      obj[gk] = String(f.grado).toUpperCase();
+      var g = el.closest('.grid').querySelector('[data-k="' + gk + '"]'); if (g) g.value = obj[gk];
+      saveSoon();
+    };
   }
   function grid(obj, fields, onChange) {
     var g = document.createElement('div'); g.className = 'grid';
@@ -311,7 +346,15 @@
         cols.forEach(function (c) {
           var inp = document.createElement('input'); inp.className = 'caps ' + (c[3] || ''); inp.placeholder = c[1]; inp.value = it[c[0]] || '';
           if (c[2]) inp.setAttribute('list', 'dl_' + c[2]);
-          inp.oninput = function () { it[c[0]] = inp.value; saveSoon(); };
+          inp.dataset.k = c[0];
+          inp.oninput = function () {
+            it[c[0]] = inp.value; saveSoon();
+            if (c[2] === 'func') {
+              var f = findFunc(inp.value); if (!f) return;
+              var set = function (k, v) { if (!v) return; it[k] = v; var e = r.querySelector('[data-k="' + k + '"]'); if (e) e.value = v; };
+              set('grado', siglaDe(f)); set('unidad', (f.unidad || '').toUpperCase());
+            }
+          };
           r.appendChild(inp);
         });
         var up = btn('↑', function () { if (i > 0) { arr.splice(i - 1, 0, arr.splice(i, 1)[0]); saveSoon(); draw(); } }, 'ico');
@@ -416,17 +459,17 @@
       d.gestores = d.gestores || []; d.colaboradores = d.colaboradores || [];
       root.appendChild(section('5- Personal que participa', false, [
         sub('Gestores'),
-        miniTable(d.gestores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', null, 'w3']], '+ Gestor'),
+        miniTable(d.gestores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', 'func', 'w3']], '+ Gestor'),
         row(btn('Cargar equipo guardado', function () { if (!(cfg.gestores || []).length) return toast('Aún no hay equipo guardado (Ajustes)'); d.gestores.splice(0, d.gestores.length); clone(cfg.gestores).forEach(function (g) { d.gestores.push(g); }); saveSoon(); renderEditor(); }),
           btn('Guardar como equipo', function () { cfg.gestores = clone(d.gestores); store(KEYCFG, cfg); toast('Equipo guardado para próximas fichas'); })),
         sub('Colaboradores'),
-        miniTable(d.colaboradores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', null, 'w2'], ['unidad', 'Unidad', 'unidadColab', 'w1']], '+ Colaborador')
+        miniTable(d.colaboradores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', 'func', 'w2'], ['unidad', 'Unidad', 'unidadColab', 'w1']], '+ Colaborador')
       ]));
     }
     root.appendChild(section('Firmas', false, grid(d, [
-      ['jefeNombre', 'Jefe de unidad: nombre', 't', null, 'half'], ['jefeGrado', 'Grado', 't', 'gradoLargo', 'half'],
-      ['redNombre', 'Oficial redactor: nombre', 't', null, 'half'], ['redGrado', 'Grado', 't', 'gradoLargo', 'half']
-    ])));
+      ['jefeNombre', 'Jefe de unidad: nombre', 't', 'func', 'half'], ['jefeGrado', 'Grado', 't', 'gradoLargo', 'half'],
+      ['redNombre', 'Oficial redactor: nombre', 't', 'func', 'half'], ['redGrado', 'Grado', 't', 'gradoLargo', 'half']
+    ], autoGrado(d))));
     d.distrib = d.distrib || [];
     root.appendChild(section('Distribución', false, [miniTable(d.distrib, [['dest', 'Destino', 'distrib', 'w3'], ['cant', 'Cant.', null, 'w1']], '+ Destino')]));
     if (tipo === 'concurrencia') {
@@ -475,7 +518,7 @@
     toast('Descargado: ' + name);
   }
   async function exportar(kind) {
-    save();
+    save(); learnFuncs(cur.data);
     var busy = $('#busy'); busy.classList.add('on');
     try {
       var data = clone(cur.data);
@@ -514,6 +557,27 @@
   }
 
   /* ---------- ajustes ---------- */
+  function funcEditor(onSave) {
+    var box = document.createElement('div');
+    var hint = document.createElement('p'); hint.className = 'note';
+    hint.textContent = 'Al escribir un nombre en Firmas o Personal, la app sugiere estos funcionarios y completa su grado y unidad. Los nombres nuevos que uses en una ficha se agregan solos al exportar.';
+    function draw() {
+      box.innerHTML = ''; box.appendChild(hint);
+      cfg.funcionarios.sort(function (a, b) { return norm(a.nombre).localeCompare(norm(b.nombre)); });
+      cfg.funcionarios.forEach(function (f, i) {
+        var card = document.createElement('div'); card.className = 'card cardb';
+        card.appendChild(grid(f, [
+          ['nombre', 'Nombre completo', 't', null, 'full'],
+          ['grado', 'Grado', 't', 'gradoLargo', 'half'], ['sigla', 'Sigla (' + (SIGLA[norm(f.grado)] || 'ej: SBC') + ')', 't', 'gradoCorto', 'q'], ['unidad', 'Unidad', 't', 'unidadColab', 'q']
+        ], function () { onSave(); refreshFuncList(); }));
+        card.appendChild(row(btn('Eliminar', function () { if (confirm('¿Eliminar a ' + (f.nombre || 'este funcionario') + '?')) { cfg.funcionarios.splice(i, 1); onSave(); refreshFuncList(); draw(); } }, 'ghost danger')));
+        box.appendChild(card);
+      });
+      box.appendChild(btn('+ Agregar funcionario', function () { cfg.funcionarios.unshift({}); onSave(); draw(); var inp = box.querySelector('input'); if (inp) inp.focus(); }, 'add'));
+    }
+    draw();
+    return box;
+  }
   function renderCfg() {
     var r = $('#cfgBody'); r.innerHTML = '';
     var save2 = function () { store(KEYCFG, cfg); };
@@ -521,15 +585,16 @@
       ['unidadC', 'Unidad (Concurrencia)', 'a', null, 'full', 2],
       ['unidadD', 'Unidad (Diligencias)', 'a', null, 'full', 2],
       ['fiscalia', 'Fiscalía por defecto', 't', 'fiscalia', 'full'],
-      ['jefeNombre', 'Jefe de unidad', 't', null, 'half'], ['jefeGrado', 'Grado', 't', 'gradoLargo', 'half'],
-      ['redNombre', 'Oficial redactor (tú)', 't', null, 'half'], ['redGrado', 'Grado', 't', 'gradoLargo', 'half']
-    ]);
+      ['jefeNombre', 'Jefe de unidad', 't', 'func', 'half'], ['jefeGrado', 'Grado', 't', 'gradoLargo', 'half'],
+      ['redNombre', 'Oficial redactor (tú)', 't', 'func', 'half'], ['redGrado', 'Grado', 't', 'gradoLargo', 'half']
+    ], autoGrado(cfg));
     g.addEventListener('input', save2); g.addEventListener('click', save2);
     r.appendChild(g);
     var wrapT = function (title, el) { var d = section(title, false, el); d.addEventListener('input', save2); d.addEventListener('click', function () { setTimeout(save2, 0); }); return d; };
+    r.appendChild(wrapT('Funcionarios (' + cfg.funcionarios.length + ')', funcEditor(save2)));
     r.appendChild(wrapT('Distribución Concurrencia', miniTable(cfg.distribC, [['dest', 'Destino', 'distrib', 'w3'], ['cant', 'Cant.', null, 'w1']], '+ Destino')));
     r.appendChild(wrapT('Distribución Diligencias', miniTable(cfg.distribD, [['dest', 'Destino', 'distrib', 'w3'], ['cant', 'Cant.', null, 'w1']], '+ Destino')));
-    r.appendChild(wrapT('Equipo de gestores', miniTable(cfg.gestores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', null, 'w3']], '+ Gestor')));
+    r.appendChild(wrapT('Equipo de gestores', miniTable(cfg.gestores, [['grado', 'Grado', 'gradoCorto', 'w1'], ['nombre', 'Nombre', 'func', 'w3']], '+ Gestor')));
     r.appendChild(row(
       btn('Respaldar fichas (archivo)', function () {
         var b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ fichas: fichas, cfg: cfg }))));
@@ -554,7 +619,8 @@
   });
 
   /* ---------- arranque ---------- */
-  document.body.insertAdjacentHTML('beforeend', Object.keys(LS).map(function (k) { return dl('dl_' + k, LS[k]); }).join(''));
+  document.body.insertAdjacentHTML('beforeend', Object.keys(LS).map(function (k) { return dl('dl_' + k, LS[k]); }).join('') + '<datalist id="dl_func"></datalist>');
+  refreshFuncList();
   $('#newC').onclick = function () { cur = newFicha('concurrencia'); save(); show('ed'); renderEditor(); window.scrollTo(0, 0); };
   $('#newD').onclick = function () { cur = newFicha('diligencias'); save(); show('ed'); renderEditor(); window.scrollTo(0, 0); };
   $('#back').onclick = function () { save(); show('home'); };
