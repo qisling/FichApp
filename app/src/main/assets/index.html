@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16323d">
+<title>FichApp</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{--ink:#14262e;--mut:#5d6f77;--bg:#eef3f5;--card:#fff;--blue:#92CDDC;--blue2:#5fb2c8;--purp:#B2A1C7;--dark:#16323d;--line:#d5e0e4;--red:#c0392b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--dark);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header h1{font-size:18px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
+header h1 small{display:block;font-size:11px;font-weight:400;opacity:.7}
+header button{background:none;border:0;color:#fff;font-size:22px;padding:4px 8px}
+.logo{width:32px;height:32px;border-radius:7px}
+main{padding:12px 12px 110px;max-width:760px;margin:0 auto}
+.view{display:none}
+body[data-view=home] #vHome,body[data-view=ed] #vEd,body[data-view=cfg] #vCfg{display:block}
+.newbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.newbtns button{border:0;border-radius:14px;padding:16px 10px;font-weight:700;font-size:14px;color:var(--ink);text-align:left;line-height:1.2}
+.newbtns button small{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:4px}
+#newC{background:var(--blue)} #newD{background:var(--purp)}
+.item{position:relative;background:var(--card);border-radius:12px;padding:12px 44px 12px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0001}
+.item .tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--blue);margin-bottom:4px}
+.item .tag.diligencias{background:var(--purp)}
+.item .it{font-weight:600;font-size:14px}
+.item .im{font-size:12px;color:var(--mut);margin-top:2px}
+.item .more{position:absolute;right:4px;top:8px}
+.empty{color:var(--mut);text-align:center;margin-top:40px}
+.sec{background:var(--card);border-radius:12px;margin-bottom:10px;box-shadow:0 1px 2px #0001;overflow:hidden}
+.sec>summary{padding:13px 14px;font-weight:700;background:linear-gradient(90deg,var(--blue) 0 5px,#fff 5px);list-style:none;cursor:pointer}
+.sec>summary::after{content:"▾";float:right;color:var(--mut)}
+.sec[open]>summary::after{content:"▴"}
+.secb{padding:4px 12px 12px}
+.grid{display:flex;flex-wrap:wrap;gap:8px 10px}
+.fld{display:flex;flex-direction:column;gap:3px;flex:1 1 100%;min-width:0}
+.fld.half{flex:1 1 calc(50% - 10px)} .fld.third{flex:1 1 calc(33% - 10px)} .fld.q{flex:1 1 calc(25% - 10px)} .fld.tq{flex:1 1 calc(75% - 10px)}
+.fld>span{font-size:11.5px;color:var(--mut);font-weight:600}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fbfdfe;color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--blue2);border-color:transparent;background:#fff}
+textarea{resize:vertical;line-height:1.4}
+.caps{text-transform:uppercase}
+input.bad{border-color:var(--red);background:#fff5f4}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fbfdfe;padding:9px 0;font:inherit;font-weight:600;color:var(--mut)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--dark);color:#fff}
+.mini{align-self:flex-start;margin-top:4px;border:0;background:var(--dark);color:#fff;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px}
+.hint{font-size:12px;color:var(--blue2);margin:4px 0 0;font-weight:600}
+.sub{font-size:12px;font-weight:800;color:var(--dark);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px;border-bottom:2px solid var(--purp);padding-bottom:3px}
+.card{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#fff}
+.card>summary{padding:11px 12px;font-weight:600;cursor:pointer;background:#f5f9fa;border-radius:10px}
+.cardb{padding:8px 10px 10px}
+.inner{margin-top:12px;border:1px dashed var(--line);border-radius:9px;padding:8px}
+.inner>summary{font-size:13px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.ghost{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;font:inherit;font-size:13px;color:var(--ink)}
+button.danger{color:var(--red)}
+button.add{width:100%;border:1.5px dashed var(--blue2);background:#f2fafc;border-radius:10px;padding:11px;font:inherit;font-weight:600;color:var(--dark);margin-top:6px}
+button.ico{border:0;background:none;font-size:18px;padding:4px 8px;color:var(--mut)}
+.mrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.mrow input{padding:8px}
+.mrow .w1{flex:1}.mrow .w2{flex:2}.mrow .w3{flex:3}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+body[data-view=ed] .bar{display:flex}
+.bar button{flex:1;border:0;border-radius:12px;padding:14px 0;font:inherit;font-weight:700;font-size:15px}
+#pdfBtn{background:var(--dark);color:#fff} #docBtn{background:var(--blue);color:var(--ink)}
+#toast{position:fixed;left:12px;right:12px;bottom:92px;z-index:9;background:#16323df2;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;opacity:0;visibility:hidden;transform:translateY(20px);transition:.25s;max-width:736px;margin:0 auto}
+#toast.on{transform:none;opacity:1;visibility:visible}
+.tact{display:flex;gap:8px;margin-top:8px}
+.tact button{flex:1;border:0;border-radius:9px;padding:10px;font:inherit;font-weight:700;background:var(--blue);color:var(--ink)}
+#busy{position:fixed;inset:0;z-index:10;background:#0005;display:none;align-items:center;justify-content:center;color:#fff;font-weight:700}
+#busy.on{display:flex}
+#busy div{background:var(--dark);padding:16px 22px;border-radius:12px}
+.note{font-size:12px;color:var(--mut);margin:14px 2px}
+</style>
+</head>
+<body data-view="home">
+
+<section id="vHome" class="view">
+  <header><img class="logo" src="icon.png" alt=""><h1>FichApp<small>Fichas de Concurrencia y Diligencias</small></h1><button id="cfgBtn" aria-label="Ajustes">⚙︎</button></header>
+  <main>
+    <div class="newbtns">
+      <button id="newC">+ Ficha de Concurrencia<small>Ficha informativa de concurrencia</small></button>
+      <button id="newD">+ Ficha de Diligencias<small>Diligencias y resultados</small></button>
+    </div>
+    <div id="lista"></div>
+    <p class="note">Las fichas se guardan solo en este teléfono. Usa Ajustes → Respaldar para sacar una copia.</p>
+  </main>
+</section>
+
+<section id="vEd" class="view">
+  <header><button id="back" aria-label="Volver">‹</button><h1 id="edTitle">Ficha</h1></header>
+  <main><div id="editor"></div></main>
+</section>
+
+<section id="vCfg" class="view">
+  <header><button id="cfgBack" aria-label="Volver">‹</button><h1>Ajustes</h1></header>
+  <main><div id="cfgBody"></div>
+    <p class="note">Estos datos se cargan solos en cada ficha nueva.</p></main>
+  <input type="file" id="restore" accept="application/json,.json" hidden>
+</section>
+
+<div class="bar"><button id="pdfBtn">PDF</button><button id="docBtn">Word</button></div>
+<div id="toast"></div>
+<div id="busy"><div>Generando…</div></div>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/pdfmake.min.js"></script>
+<script src="lib/fonts.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/docxfill.js"></script>
+<script src="js/docx2pdf.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
